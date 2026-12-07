@@ -411,6 +411,93 @@ GDELT 是一个学术项目，自动抓取全球新闻网站，按关键词提�
 
 reuters.com、nytimes.com 被 DNS 污染；news.google.com 的 TCP 连接被阻断；apnews.com 可以连通。【实测 2026-12-05，Globalping 6 个大陆探测点，详见 `hosting-and-access.md` 4.3 节】
 
-### 9.3 密钥实测结果
+### 9.3 密钥实测结果（2026-12-07 02:45–03:30 UTC）
 
-（待运营者注册 Exa、Tavily、TheNewsAPI 并把密钥放进 `.env` 后补充。）
+测试方法：
+- 用 4 个已知的跳点，按规划中的检索窗口 [跳点开始 − 3 小时, 结束 + 1 小时] 检索；
+- 对照标准是需求阶段用 Google News 找到的报道（第七节）。
+
+**按案例看结果**【实测 2026-12-07】
+
+| 案例 | TheNewsAPI（每次 3 条，按发布时间倒序） | Tavily（`topic=news`，按天筛选） |
+| --- | --- | --- |
+| Hegseth 12-03 13:08 −10 | 关键词 `Hegseth`：JNS 13:57《Trump denies Washington Post report he's looking to replace Hegseth》 | 关键词 `Hegseth`：只有华盛顿邮报漫画（22:57）。换成 `Trump denies replacing Hegseth`、advanced 模式后：Fox 13:27、The Hill 13:48、CBS Austin 13:58 |
+| Netanyahu 12-02 22:30 +7 | France24 23:08《Eisenkot ally threatens bid to oust Netanyahu》、Times of India 22:52 | Times of Israel 的 Eisenkot 报道内容相关，但时间是 00:00:00（只知道日期）；其余多为无关的 NPR 文章 |
+| 12 月 4 日非农（13:30 发布） | NY Post 14:19、Newser 14:06 | CNBC 13:30:59、Morningstar 13:36:07 |
+| Hegseth 11-04 16:41 +23.5（一个月前） | Israel National News 17:27《Trump discussing removing Hegseth》 | **CBS 16:39《Trump asking advisers if Hegseth should stay after midterm losses》**，比跳点早 2 分钟。需求阶段 Google News 对这一天只能给出日期 |
+
+**各项指标**【实测 2026-12-07】
+
+| 指标 | TheNewsAPI | Tavily | Exa |
+| --- | --- | --- | --- |
+| 时间戳精度 | 全部到秒 | 38 条里 21 条是 00:00:00，即只有日期；剩下的到秒 | 密钥无效（401），未测 |
+| 按时间窗口筛选 | 可以到秒，实测有效 | 只能按天，需要在本地二次筛选 | — |
+| 一个月前的文章 | 仍然到秒 | 部分到秒 | — |
+| 新鲜度（最新一条距现在） | 16–28 分钟 | 90–133 分钟 | — |
+| 摘要 | 有，约 1 段 | 有，较长 | — |
+| 原文链接 | 有（不是跳转链接） | 有 | — |
+| 相关性 | 好，偶有无关结果 | 很依赖关键词；关键词宽泛时噪音很多，advanced 模式好一些 | — |
+| 单次耗时 | 0.5–0.7 秒 | basic 2–4 秒，advanced 3–5 秒 | — |
+| 免费额度 | 每天 25 次，每次 3 条 | 每月 1,000 credit（basic 1 个、advanced 2 个） | 每月 $10 |
+
+- 新鲜度只在一个时段测了一次（美东周日深夜，新闻量少），只能看大致方向。同一时段 Google News RSS 最新一条距现在 12–27 分钟。
+- Exa 的密钥是 UUID 格式，第一段只有 7 位，应为 8 位，像是复制时少了一个字符。但条款已经排除了 Exa（见下），没有再测。
+
+**条款**【文档 2026-12-07】
+
+- **Exa**（https://exa.ai/terms ，PDF）：4.2(a) 禁止“download, modify, copy, distribute, transmit, display, perform, reproduce, duplicate, publish… any information contained on, or obtained from or through, the Services”，除非有书面许可。**排除。**
+- **TheNewsAPI**：
+  - 唯一的条款是 https://www.thenewsapi.com/tos ，最后更新于 2021-07-08。它针对网站本身，没有 API 专门的条款。
+  - 写明内容许可“solely for your personal, non-commercial use”；网站“may not be used in connection with any commercial endeavors”。
+  - 定价页对免费档没有用途限制，也没写延迟。
+  - 结论：没有明确禁止非商业公开展示，也没有明确允许。
+- **Tavily**：
+  - 条款 https://www.tavily.com/terms ，最后更新于 2026-05-04。
+  - §2、§3.2 写的是“solely for Customer's internal business purposes, including for integration with Customer Applications”；§3.5 明确考虑了面向第三方终端用户的应用。
+  - 没看到缓存或保存期限的限制，也没看到署名要求。
+  - §5 规定免费档“as is”提供，可以随时限制或停止。
+  - 结论：面向公众的应用写在考虑范围内，但授权语句是“内部业务用途”，有歧义。
+
+**对规划的含义**：
+
+- TheNewsAPI 的数据质量最适合实时归因：到秒的时间窗口筛选、新鲜度和 Google News 相当、原文链接、摘要。但额度很小，每天 25 次。
+- Tavily 适合复查和每周复盘：额度较大，能找回一个月前带精确时间的报道。但延迟约 1.5–2 小时，而且噪音多。
+- 两者的条款都有歧义，风险类别和 SPEC 第 10 节已接受的 Google News RSS 条款风险相同。
+
+### 9.4 用 Gemini 做归因的端到端实测（2026-12-07）
+
+**设置**：
+- **候选新闻**：上面 Tavily 和 TheNewsAPI 的检索结果，按规划的时间窗口过滤，每个案例 4–18 条。
+- **案例 A–D**：Hegseth 12-03、Netanyahu 12-02、12 月加息 11-06 13:30（同时匹配 10 月非农发布）、Hegseth 11-04。
+- **反例 E**：给 Hegseth 12-03 的跳点配上 Netanyahu 的新闻列表，看模型会不会硬凑。
+- **输出**：结构化 JSON。
+
+**第一轮：核对员核对整段结论**【实测 2026-12-07】
+
+| | 3.5 Flash-Lite | 3.8 Flash |
+| --- | --- | --- |
+| 主因选择 | A、C、D 正确；B 选了 France24 23:08，比跳点晚 38 分钟 | 和 Flash-Lite 相同 |
+| 反例 E | 返回 no_evidence | 返回 no_evidence |
+| 编造 | 没发现。中文结论把 165,000 写成了“16,5000” | 写了“预期约 6.2 万至 7.5 万人”，其中 7.5 万不在任何来源里 |
+| 把握程度 | B 给了“高”（新闻晚于跳点，应由程序压低） | B 给了“高” |
+| 核对员 | 偏宽松：把 CBS 那篇判为不支持，属于误判 | 偏严格：结论里包含多个事实时，单篇来源很难全部覆盖，C 案 4 条来源全被拒 |
+| 14–15 次调用的费用 | $0.0066 | $0.0374 |
+| 平均耗时 | 1.3 秒 | 6–20 秒 |
+
+**第二轮：核对员只核对一句“核心事实”，结论里的数字由程序去来源里查**【实测 2026-12-07】
+
+| 组合（判定 / 核对） | A | B | C | D | E | 费用 | 平均耗时 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Flash-Lite / Flash-Lite | 通过 | 通过 | 被数字检查卡住* | 通过（CBS 16:39） | no_evidence | $0.0064（12 次调用） | 1.0 秒 |
+| Flash-Lite / 3.8 Flash | 通过 | 通过 | 被数字检查卡住* | 通过 | no_evidence | $0.0167 | 3.9 秒 |
+| 3.8 Flash / 3.8 Flash | 通过 | 通过（把握程度：中） | 被数字检查卡住* | 通过 | no_evidence | $0.0481 | 6.1 秒 |
+
+\* 被卡住的都是“10 月”“12 月”的月份数字和事件自带的“25 个基点”，不是编造。数字检查需要跳过日期，并允许事件和市场说明里本来就有的数字。
+
+**结论**：
+- 在这 5 个案例上，Flash-Lite 和 3.8 Flash 选出的主因一致，都没有在反例上编造；3.8 Flash 写得更详细，但多出的细节里有来源没有的数字，费用是 5–7 倍，耗时是 4–6 倍。
+- “核心事实 + 程序查数字”的核对方式比“核对整段结论”更稳定。
+- 两个模型都会给“新闻晚于跳点”的案例打高把握程度，所以由程序按时间封顶是必要的。
+- 样本只有 5 个，结论是初步的。
+
+**实测成本**：Flash-Lite 平均每次调用约输入 700 token、输出约 100 token（含思考），一次完整的“判定 + 核对”约 $0.0013。
