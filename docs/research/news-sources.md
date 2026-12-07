@@ -386,3 +386,31 @@ GDELT 是一个学术项目，自动抓取全球新闻网站，按关键词提�
 | 免费新闻源的使用条款大多限制公开或商业使用；Google News RSS 写明仅供个人、非商业使用 | 用户决定：本项目非商业，接受这个风险，作为已知风险写进 SPEC.md |
 | GDELT 目前数据大量缺失、限流严重 | 不能把它当作唯一的新闻源 |
 | 实测跳点频率远低于“每天 20 到 100 个”的假设 | 查询量和成本可能低于第六节的估算，规划阶段按实际频率重新核算 |
+
+---
+
+## 九、规划阶段补充（2026-12-05）
+
+### 9.1 需要密钥的来源：免费档和条款（文档调研，尚未实测）
+
+| 来源 | 免费档 | 时间窗口筛选 | 时间戳 | 条款要点 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| Exa | 每月 $10 额度、每月 1 号重置，不用绑卡；Lite 搜索 $4/千次 | ISO 日期时间，可以精确到秒；有 `category=news` | `publishedDate` 是从网页解析出的估计值；只知道日期的显示为 00:00:00Z | 限制条款写明，未经书面许可不得“display, publish…any information obtained from the Services”，没找到明确允许展示给终端用户的条款 | 待实测 |
+| Tavily | 每月 1,000 credit，不用绑卡 | 只能按天（`start_date` 为 YYYY-MM-DD） | `published_date` 是“发布或最后更新时间的最佳估计” | §3.5 明确考虑了面向第三方终端用户的应用；对结果的保存期限没有限制 | 待实测 |
+| TheNewsAPI | 每天 25 次，每次 3 条，不用绑卡 | 到秒 | `published_at` 为 UTC，到分钟 | 2021 年的通用条款写“personal, non-commercial use” | 待实测 |
+| Event Registry（NewsAPI.ai） | 一次性 2,000 token | 只能按天 | 到分钟 | 允许存储和展示标题、摘要；但免费档“solely for evaluation and testing”，付费 $90/月起 | 只能当质量对照 |
+| NewsData.io、GNews | 免费档有 12 小时延迟 | — | — | — | 排除 |
+| Brave Search | 每月 $5 额度，要绑卡 | 只能按天 | — | 禁止“store, cache, or create a database of Search Results” | 排除 |
+| Gemini 搜索接地 | 付费档每月 5,000 次免费 | 文档未写 | 无发布时间 | 只能展示给提交提示的用户，不得缓存 | 排除 |
+| Claude web search | $10/千次 | 无时间参数 | `page_age` 只到日期 | — | 排除 |
+| Perplexity Search、Serper | — | Perplexity 只到日期；Serper 只有相对时间（如“2 周前”） | — | — | 排除 |
+
+【文档 2026-12-05】来源：https://exa.ai/pricing ，https://docs.exa.ai/reference/search ，https://www.tavily.com/terms ，https://docs.tavily.com/documentation/api-reference/endpoint/search ，https://www.thenewsapi.com/documentation ，https://newsapi.ai/terms ，https://api-dashboard.search.brave.com/terms-of-service ，https://aistudio.google.com/docs/terms
+
+### 9.2 国内访客能否打开新闻链接
+
+reuters.com、nytimes.com 被 DNS 污染；news.google.com 的 TCP 连接被阻断；apnews.com 可以连通。【实测 2026-12-05，Globalping 6 个大陆探测点，详见 `hosting-and-access.md` 4.3 节】
+
+### 9.3 密钥实测结果
+
+（待运营者注册 Exa、Tavily、TheNewsAPI 并把密钥放进 `.env` 后补充。）
